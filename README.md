@@ -9,30 +9,34 @@ hardware against a CPU reference computing the same fused multiply-add order.
 Each kernel ships as a loadable `.cubin` and its `nvdisasm -hex` listing (`.sass`).
 The entry symbol is `mm` in every file.
 
-## Kernels
+## Results
 
-| File | Job | Grid | Block | Params | Cold time (ns) | Best library, same session (ns) |
-|---|---|---|---|---|---:|---|
-| `batched8x8.cubin` | C = A·B for 1,398,101 row-major 8×8 matrices, packed | 60,787 × 1 | 184 | C, A, B | 703,915 | JAX/XLA 803,706 · MAGMA 826,531 · cuBLAS 1,973,782 |
-| `batched4x4.cubin` | C = A·B for 5,592,405 row-major 4×4 matrices, packed | 21,931 × 1 | 255 | C, A, B | 719,681 | JAX/XLA 807,746 · MAGMA 831,117 · cuBLAS 7,244,547 |
-| `gemv4096.cubin` | y = A·x, A 4096×4096 row-major | 512 × 1 | 128 | y, A, x | 56,035 | MAGMA 62,329 · cuBLAS 72,046 |
-| `gemm20480x8.cubin` | C = A·B, A 20480×8, B 8×20480, C 20480×20480, row-major | 20 × 5120 | 256 | C, A, B | 1,077,675 | MAGMA 1,078,565 |
-| `gemm20480x8-strided.cubin` | same as above | 80 × 2560 | 32 | C, A, B | 1,071,547 | (separate session; reference kernel 1,076,204 there) |
+Cold cache, float32, minimum of five launches. Times in µs.
 
-Time is wall time from launch to the end of `cuCtxSynchronize`, the minimum of five launches,
-with the L2 cache flushed (a separate 1 GiB read) before each launch. Shared memory: none.
+| Job | Shape | last-kernel | Best library | Speedup | Bandwidth used |
+|:--|:--|--:|:--|--:|--:|
+| Batched matmul | 8×8 × 1,398,101 | **703.9** | 803.7 JAX | 1.14× | 85.1% |
+| Batched matmul | 4×4 × 5,592,405 | **719.7** | 807.7 JAX | 1.12× | 83.3% |
+| GEMV | 4096 × 4096 | **56.0** | 62.3 MAGMA | 1.11× | 66.9% |
+| GEMM | 20480 × 8 × 20480 | **1,077.7** | 1,078.6 MAGMA | 1.00× | 86.9% |
 
-## How close to the hardware limit
+*Bandwidth used* = bytes the job must move ÷ time, as a share of the card's rated 1,792 GB/s.
+Time runs from launch to the end of `cuCtxSynchronize`; the L2 cache is flushed before each launch.
 
-All five jobs are memory-bound: each must read its inputs and write its output once.
+cuBLAS on the same runs: 1,973.8 (8×8), 7,244.5 (4×4), 72.0 (GEMV).
 
-| Kernel | Bytes that must move | Effective rate | Share of the card's rated 1,792 GB/s |
-|---|---:|---:|---:|
-| `gemm20480x8-strided` | 1,679,032,320 | 1,567 GB/s | 87.4% |
-| `gemm20480x8` | 1,679,032,320 | 1,558 GB/s | 86.9% |
-| `batched8x8` | 1,073,741,568 | 1,525 GB/s | 85.1% |
-| `batched4x4` | 1,073,741,760 | 1,492 GB/s | 83.3% |
-| `gemv4096` | 67,141,632 | 1,198 GB/s | 66.9% |
+## Files
+
+| File | Grid | Block | Params |
+|:--|--:|--:|:--|
+| `kernels/batched8x8.cubin` | 60,787 × 1 | 184 | C, A, B |
+| `kernels/batched4x4.cubin` | 21,931 × 1 | 255 | C, A, B |
+| `kernels/gemv4096.cubin` | 512 × 1 | 128 | y, A, x |
+| `kernels/gemm20480x8.cubin` | 20 × 5,120 | 256 | C, A, B |
+| `kernels/gemm20480x8-strided.cubin` | 80 × 2,560 | 32 | C, A, B |
+
+All matrices row-major and packed. Entry symbol `mm`, no shared memory.
+The strided GEMM ran 1,071.5 µs in a separate session (87.4%), where the first GEMM ran 1,076.2.
 
 ## Where these lose
 
