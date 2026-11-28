@@ -1,4 +1,6 @@
-# SM120 SASS kernels
+# last-kernel
+
+Machine code at the hardware limit, one job at a time. First chip: NVIDIA SM120.
 
 Machine code for NVIDIA SM120 (RTX PRO 6000 Blackwell), float32. Every kernel here was
 emitted directly as instruction words, with no compiler in between, and ran bit-exact on
